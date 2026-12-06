@@ -5,9 +5,9 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 $env:APP_VERSION = $Version
-cmd /c build.bat
+cmd /c "`"$PSScriptRoot\build.bat`""
 if ($LASTEXITCODE) { throw "build falhou" }
-$test = Start-Process .\ClaudeUsage.exe -ArgumentList '--selftest' -Wait -PassThru
+$test = Start-Process "$PSScriptRoot\ClaudeUsage.exe" -ArgumentList '--selftest' -Wait -PassThru
 if ($test.ExitCode) { throw "selftest falhou" }
 
 New-Item -ItemType Directory -Force dist | Out-Null
