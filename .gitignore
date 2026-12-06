@@ -1,0 +1,8 @@
+build/
+dist/
+*.exe
+*.obj
+*.res
+*.bak
+*.tmp
+Thumbs.db
