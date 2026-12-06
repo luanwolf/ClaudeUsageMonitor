@@ -23,3 +23,17 @@ d.ellipse([c - S * 0.07, c - S * 0.07, c + S * 0.07, c + S * 0.07], fill="white"
 
 img.save(os.path.join(HERE, "app.ico"), sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
 img.resize((256, 256), Image.LANCZOS).save(os.path.join(HERE, "app_preview.png"))
+
+# README banner: the icon and the name on a dark card (assets/banner.png)
+from PIL import ImageFont
+W, H = 1040, 260
+banner = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+b = ImageDraw.Draw(banner)
+b.rounded_rectangle([0, 0, W - 1, H - 1], radius=36, fill=(32, 33, 38, 255))
+banner.alpha_composite(img.resize((170, 170), Image.LANCZOS), (45, 45))
+title = ImageFont.truetype("C:/Windows/Fonts/seguisb.ttf", 64)
+sub = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 30)
+b.text((250, 62), "Claude Usage Monitor", font=title, fill=(242, 242, 242))
+b.text((252, 150), "Seu uso do Claude na barra de tarefas", font=sub, fill=(170, 170, 170))
+os.makedirs(os.path.join(HERE, "..", "assets"), exist_ok=True)
+banner.save(os.path.join(HERE, "..", "assets", "banner.png"))

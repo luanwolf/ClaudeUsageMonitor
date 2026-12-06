@@ -1,58 +1,164 @@
-# Claude Usage Monitor
+<div align="center">
+  <img src="assets/banner.png" alt="Claude Usage Monitor" width="520" />
 
-Mostra na barra de tarefas do Windows quanto você já gastou dos limites do Claude: a janela de 5 horas (`5h`) e o
-limite semanal (`7d`). Em 85% ou mais o `5h` fica vermelho. Passe o mouse para ver quando cada limite renova.
+  <p>
+    <a href="https://github.com/luanwolf/ClaudeUsageMonitor/releases/latest"><img alt="Versão" src="https://img.shields.io/github/v/release/luanwolf/ClaudeUsageMonitor?label=versão&color=D97757&style=flat-square" /></a>
+    <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" />
+    <img alt="C++" src="https://img.shields.io/badge/C%2B%2B-Win32-00599C?style=flat-square&logo=cplusplus&logoColor=white" />
+    <img alt="Tamanho" src="https://img.shields.io/badge/tamanho-~480%20KB-2b3140?style=flat-square" />
+    <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licença-GPL--3.0-2b3140?style=flat-square" /></a>
+  </p>
+</div>
 
-![Claude Usage Monitor na barra de tarefas](res/screenshot.png)
+Veja quanto do seu limite do Claude você já gastou sem abrir nada: o Claude Usage Monitor fica na **barra de
+tarefas do Windows**, ao lado do relógio, com o uso da janela de 5 horas (`5h`) e do limite semanal (`7d`).
+Passe o mouse para ver o detalhe e quando cada limite renova.
 
+Feito por **Heyash**.
+
+<p align="center">
+  <img src="assets/barra.png" alt="Uso do Claude na barra de tarefas" />
+</p>
+
+<p align="center">
+  <img src="assets/card-5h.png" alt="Detalhe da janela de 5 horas" width="320" />
+  <img src="assets/card-semanal.png" alt="Detalhe do limite semanal" width="320" />
+</p>
+
+> [!NOTE]
 > Projeto pessoal e **não oficial**, sem vínculo com a Anthropic. "Claude" é marca da Anthropic.
 
-## Instalar
+## Começando
 
-1. Baixe o `ClaudeUsageMonitor.zip` da [última versão](https://github.com/luanwolf/ClaudeUsageMonitor/releases/latest).
-2. Extraia e dê dois cliques em `install.cmd` (não precisa de administrador). Ele:
-   - copia o `ClaudeUsage.exe` para `%LOCALAPPDATA%\ClaudeUsage` e faz ele abrir junto com o Windows;
-   - instala o Claude Code de terminal (`winget install Anthropic.ClaudeCode`) se faltar;
-   - configura a barra de status do Claude Code (backup em `%USERPROFILE%\.claude\settings.json.bak`).
-3. Se o instalador pedir, abra um PowerShell comum (não o terminal do app Claude), rode `claude` e faça `/login`
-   com a sua conta Claude (Pro/Max).
+1. Baixe o `ClaudeUsageMonitor.zip` na [página de releases](https://github.com/luanwolf/ClaudeUsageMonitor/releases/latest).
+2. Extraia e dê dois cliques em `install.cmd`. Não precisa de administrador.
+3. Se o instalador pedir, abra um **PowerShell comum** pelo menu Iniciar (não o terminal do app Claude), digite
+   `claude` e faça `/login` com a sua conta Claude (Pro ou Max). Depois clique na tira e escolha _Atualizar agora_.
 
-O app é um único `.exe` sem assinatura digital: o Windows pode avisar ao abrir um arquivo baixado da internet.
+O instalador copia o app para `%LOCALAPPDATA%\ClaudeUsage`, faz ele abrir junto com o Windows, instala o
+Claude Code de terminal (`winget install Anthropic.ClaudeCode`) se faltar e configura a barra de status do
+Claude Code (com backup em `%USERPROFILE%\.claude\settings.json.bak`).
 
-## Menu
+> [!TIP]
+> Atualização automática: um minuto depois de abrir e a cada 6 horas, o app consulta a última release aqui no
+> GitHub. Se tiver versão nova, ele baixa, confere o SHA-256 do arquivo e reinicia sozinho já atualizado.
 
-Clique na tira: *Atualizar agora*, *Verificar atualização* e *Sair*. O menu segue o tema claro / escuro do Windows.
+## O que dá pra fazer
 
-## Atualização automática
+### Na barra de tarefas
 
-Um minuto depois de abrir e a cada 6 horas, o app consulta a última release deste repositório. Se houver uma versão
-mais nova, baixa o `ClaudeUsage.exe` dela, confere o SHA-256 com o que o GitHub publica para o arquivo, troca o
-executável e reinicia sozinho. *Verificar atualização* faz isso na hora.
+| Item | Detalhe |
+| --- | --- |
+| `5h` | Quanto você já gastou da janela de 5 horas. Fica **vermelho** a partir de 85% |
+| `7d` | Quanto você já gastou do limite semanal |
+| Passar o mouse | Cartão com o percentual, a barra de uso e quando o limite renova |
+| Números esmaecidos | A última consulta falhou: o app mostra o último valor conhecido e tenta de novo em 30 s |
 
-## Como os dados são lidos
+### No menu (clique na tira)
 
-- A cada 5 minutos o app consulta `api.anthropic.com/api/oauth/usage` (o mesmo dado do `/usage` do Claude Code) com o
-  login que o Claude Code de terminal salva em `%USERPROFILE%\.claude\.credentials.json`. Quando esse login expira,
-  o app o renova do mesmo jeito que o Claude Code e grava o novo no mesmo arquivo.
-- O Claude Code de terminal também chama `ClaudeUsage.exe --statusline` como barra de status, que mostra
-  `5h: 23% usado | semana: 88% usado` e grava os mesmos números.
-- Esses endereços não são documentados. Se a Anthropic mudar algo, os números ficam esmaecidos com o último valor;
-  rodar `claude` e fazer `/login` de novo costuma resolver.
+| Opção | Detalhe |
+| --- | --- |
+| Versão | Mostra a versão instalada |
+| Atualizar agora | Consulta o uso na hora, sem esperar os 5 minutos |
+| Verificar atualização | Procura uma versão nova no GitHub e instala se tiver |
+| Sair | Fecha o app (ele volta a abrir no próximo login do Windows) |
+
+O menu segue o tema **claro ou escuro** do Windows e troca na hora quando você muda o tema.
+
+## Dicas do dia a dia
+
+- **Números parados ou esmaecidos:** abra um PowerShell, rode `claude` e faça `/login` de novo. O app renova o
+  login sozinho, mas um login revogado ou de outra conta precisa ser refeito.
+- **Uso do site e do app desktop:** contam também. O app lê o mesmo dado do `/usage` do Claude Code, que soma
+  tudo o que você usa com a sua conta.
+- **Barra de status no terminal:** no Claude Code de terminal aparece `5h: 23% usado | semana: 88% usado`.
+- **Outro PC:** é só repetir o _Começando_. Cada PC precisa do próprio login no Claude Code.
+
+> [!IMPORTANT]
+> O app usa endereços internos da Anthropic que não são documentados (`api.anthropic.com/api/oauth/usage` e a
+> renovação de login do Claude Code). Se a Anthropic mudar algo, os números ficam esmaecidos até sair uma
+> versão nova.
+>
+> O `.exe` não tem assinatura digital, então o Windows pode avisar ao abrir o download.
+>
+> Achou um bug? Abra uma [issue](https://github.com/luanwolf/ClaudeUsageMonitor/issues) com os passos e a
+> versão do Windows.
 
 ## Desinstalar
 
-*Sair* no menu, apague `%LOCALAPPDATA%\ClaudeUsage`, o valor `ClaudeUsageMonitor` em
+_Sair_ no menu, apague `%LOCALAPPDATA%\ClaudeUsage`, o valor `ClaudeUsageMonitor` em
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` e o `statusLine` do `%USERPROFILE%\.claude\settings.json`.
 
-## Compilar e publicar
+## Desenvolvimento
 
-- `build.bat` compila com o Visual Studio 2022 Build Tools. `ClaudeUsage.exe --selftest` roda os testes.
-- `release.ps1 1.2.3` compila a versão, gera o zip e publica a release `v1.2.3` com `gh`. Os apps instalados se
-  atualizam sozinhos a partir dela.
-- `python res/make_icon.py` redesenha o ícone.
+<details>
+<summary>Compilar e publicar o projeto</summary>
+
+### Pré-requisitos
+
+- Visual Studio 2022 Build Tools com o workload de C++ (MSVC e Windows SDK).
+- [GitHub CLI](https://cli.github.com/) (`gh`) logado, só para publicar releases.
+- Python com Pillow, só para redesenhar o ícone e o banner.
+
+### Compilando
+
+```powershell
+.\build.bat
+```
+
+Gera o `ClaudeUsage.exe` na raiz com o ícone embutido. Para rodar os testes:
+
+```powershell
+Start-Process .\ClaudeUsage.exe -ArgumentList --selftest -Wait -PassThru | Select-Object ExitCode
+```
+
+`ExitCode` 0 significa que passou.
+
+### Publicando uma versão
+
+```powershell
+.\release.ps1 1.0.1 "o que mudou"
+```
+
+Compila com a versão, roda os testes, gera o zip e cria a release `v1.0.1` no GitHub. Os apps instalados se
+atualizam sozinhos a partir dela.
+
+### Estrutura
+
+```text
+src/
+  main.cpp               # o app: consulta do uso, renovação do login, menu e atualização automática
+  widget.cpp / .h        # a tira da barra de tarefas (do BatteryHub)
+  brands, i18n, ...      # o que o widget usa (do BatteryHub)
+native/                  # cabeçalhos do widget (do BatteryHub)
+res/
+  app.ico, app.rc        # ícone e manifesto
+  make_icon.py           # desenha o app.ico e o banner deste README
+assets/                  # imagens deste README
+build.bat                # compila com o MSVC
+release.ps1              # publica uma release
+install.ps1, install.cmd # instalador do zip
+```
+
+### Como funciona
+
+- **Uso:** a cada 5 minutos, `GET api.anthropic.com/api/oauth/usage` com o login que o Claude Code de terminal
+  salva em `%USERPROFILE%\.claude\.credentials.json`. O resultado vai para `%LOCALAPPDATA%\ClaudeUsage\usage.json`.
+- **Login:** perto de expirar, o app renova o token do mesmo jeito que o Claude Code e grava o novo no mesmo
+  arquivo, então o `claude` de terminal continua logado.
+- **Barra de status:** `ClaudeUsage.exe --statusline` recebe o JSON da sessão do Claude Code e grava o mesmo
+  arquivo.
+- **Atualização:** lê a última release pela API do GitHub, baixa o `ClaudeUsage.exe`, confere o SHA-256 com o
+  `digest` que o GitHub publica, renomeia o exe em uso para `.old`, coloca o novo no lugar e reinicia.
+
+</details>
 
 ## Créditos
 
-Inspirado no [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) de krisgfx9. A tira da barra
-de tarefas (`src/widget.cpp` e os arquivos que ele usa: `brands`, `i18n`, `devices.h`, `myfinder_layout.h`,
-`native/`) vem desse projeto, só com o ícone trocado. Por isso este projeto também é **GPLv3** (veja `LICENSE`).
+Inspirado no [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), de krisgfx9, que mostra a
+bateria de mouses, fones e controles na barra de tarefas. A tira da barra de tarefas (`src/widget.cpp` e os
+arquivos que ele usa) vem desse projeto, só com o ícone trocado.
+
+## Licença
+
+GPL-3.0, a mesma do BatteryHub, de onde vem o widget. Os detalhes estão em [LICENSE](LICENSE).
