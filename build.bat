@@ -2,6 +2,8 @@
 rem Builds ClaudeUsage.exe with MSVC (Visual Studio 2022 Build Tools).
 setlocal
 cd /d "%~dp0"
+rem vcvars calls vswhere, which the Build Tools installer does not put on PATH
+set "PATH=%PATH%;%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
 where cl.exe >nul 2>&1 || call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist build mkdir build
 if not defined APP_VERSION set APP_VERSION=1.1.0
