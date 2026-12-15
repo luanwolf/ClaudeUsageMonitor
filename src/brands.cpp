@@ -28,6 +28,7 @@ const BrandStyle kBrands[] = {
     { Accent::Redragon,     L"Redragon",     { 230,   0,  18 }, { 192,   0,  15 } },  // #E60012
     { Accent::Wobkey,       L"Wobkey",       {  45,  96, 255 }, {  24,  63, 199 } },  // #2D60FF
     { Accent::Ardor,        L"Ardor",        { 228,   2,  44 }, { 189,   1,  36 } },  // logo #E4022C
+    { Accent::Claude,       L"Claude",       { 217, 119,  87 }, { 174,  82,  52 } },  // #D97757; light: 4.6:1 on white
 };
 
 std::wstring Lower(std::wstring s) {

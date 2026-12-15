@@ -14,7 +14,7 @@ Veja quanto do seu limite do Claude você já gastou sem abrir nada: o Claude Us
 tarefas do Windows**, ao lado do relógio, com o uso da janela de 5 horas (`5h`) e do limite semanal (`7d`).
 Passe o mouse para ver o detalhe e quando cada limite renova.
 
-Feito por **Heyash**.
+Feito pela **Heyash Softwares**, a mesma do GlowBar e do LED Controller.
 
 <p align="center">
   <img src="assets/barra.png" alt="Uso do Claude na barra de tarefas" />
@@ -39,6 +39,9 @@ O instalador copia o app para `%LOCALAPPDATA%\ClaudeUsage`, faz ele abrir junto 
 Claude Code de terminal (`winget install Anthropic.ClaudeCode`) se faltar e configura a barra de status do
 Claude Code (com backup em `%USERPROFILE%\.claude\settings.json.bak`).
 
+Também dá para abrir o `ClaudeUsage.exe` direto: ele se copia para a mesma pasta, cria o atalho no Menu Iniciar,
+liga o início com o Windows e aparece em _Aplicativos instalados_.
+
 > [!TIP]
 > Atualização automática: um minuto depois de abrir e a cada 6 horas, o app consulta a última release aqui no
 > GitHub. Se tiver versão nova, ele baixa, confere o SHA-256 do arquivo e reinicia sozinho já atualizado.
@@ -61,6 +64,7 @@ Claude Code (com backup em `%USERPROFILE%\.claude\settings.json.bak`).
 | Versão | Mostra a versão instalada |
 | Atualizar agora | Consulta o uso na hora, sem esperar os 5 minutos |
 | Verificar atualização | Procura uma versão nova no GitHub e instala se tiver |
+| Iniciar com o Windows | Liga ou desliga a abertura junto com o Windows (vem ligado) |
 | Sair | Fecha o app (ele volta a abrir no próximo login do Windows) |
 
 O menu segue o tema **claro ou escuro** do Windows e troca na hora quando você muda o tema.
@@ -86,8 +90,9 @@ O menu segue o tema **claro ou escuro** do Windows e troca na hora quando você 
 
 ## Desinstalar
 
-_Sair_ no menu, apague `%LOCALAPPDATA%\ClaudeUsage`, o valor `ClaudeUsageMonitor` em
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` e o `statusLine` do `%USERPROFILE%\.claude\settings.json`.
+Em _Configurações > Aplicativos > Aplicativos instalados_, procure **Claude Usage Monitor** e clique em
+_Desinstalar_. O app fecha e apaga a pasta, o atalho e o início com o Windows. Se você usava a barra de status no
+terminal, tire também o `statusLine` do `%USERPROFILE%\.claude\settings.json`.
 
 ## Desenvolvimento
 
@@ -116,11 +121,13 @@ Start-Process .\ClaudeUsage.exe -ArgumentList --selftest -Wait -PassThru | Selec
 
 ### Publicando uma versão
 
+Suba o `APP_VERSION` no `build.bat`, faça commit e push, escreva as notas num `.md` e rode:
+
 ```powershell
-.\release.ps1 1.0.1 "o que mudou"
+.\release.ps1 notas.md
 ```
 
-Compila com a versão, roda os testes, gera o zip e cria a release `v1.0.1` no GitHub. Os apps instalados se
+Compila, roda os testes, gera o zip e cria a release no GitHub com a versão do exe. Os apps instalados se
 atualizam sozinhos a partir dela.
 
 ### Estrutura
@@ -157,7 +164,8 @@ install.ps1, install.cmd # instalador do zip
 
 Inspirado no [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor), de krisgfx9, que mostra a
 bateria de mouses, fones e controles na barra de tarefas. A tira da barra de tarefas (`src/widget.cpp` e os
-arquivos que ele usa) vem desse projeto, só com o ícone trocado.
+arquivos que ele usa) vem desse projeto, com o ícone trocado e a posição ajustada para dividir a barra com o
+widget de música do GlowBar.
 
 ## Licença
 

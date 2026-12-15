@@ -1427,6 +1427,16 @@ constexpr int kCardMessage = -2;
 constexpr UINT_PTR kCardTimer = 1;
 constexpr UINT_PTR kFinderTimer = 3;  // MyFinder: follow the bar every 125 ms
 constexpr UINT_PTR kChargeTimer = 2;  // repaints the charging fill animation every 100 ms
+constexpr UINT_PTR kGlideTimer = 4;   // slides the strip to its new spot
+// The hover card fades in instead of popping up.
+UINT_PTR g_cardFade;
+ULONGLONG g_cardFadeStart;
+void CALLBACK CardFadeStep(HWND, UINT, UINT_PTR, DWORD) {
+    const double t = std::min(1.0, (GetTickCount64() - g_cardFadeStart) / 160.0);
+    BLENDFUNCTION bf{ AC_SRC_OVER, 0, (BYTE)std::lround(255 * (1 - std::pow(1 - t, 3))), AC_SRC_ALPHA };
+    if (g_card) UpdateLayeredWindow(g_card, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &bf, ULW_ALPHA);
+    if (t >= 1 && g_cardFade) KillTimer(nullptr, g_cardFade), g_cardFade = 0;
+}
 constexpr UINT kCardDelayMs = 400;
 const wchar_t* kCardClass = L"WirelessBatteryCard";
 
@@ -1505,6 +1515,7 @@ void FillRound(Canvas& cv, int x0, int y0, int w, int h, int r, Rgb c, int alpha
 
 void HideCard() {
     g_cardItem = -1;
+    if (g_cardFade) KillTimer(nullptr, g_cardFade), g_cardFade = 0;
     if (g_card) ShowWindow(g_card, SW_HIDE);
 }
 
@@ -1744,13 +1755,18 @@ void ShowCard(HWND strip, int item) {
     HGDIOBJ ob = SelectObject(mem, bmp);
     SIZE sz{ W, H };
     POINT src{ 0, 0 }, dst{ x, top };
-    BLENDFUNCTION bf{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    const bool fadeIn = !IsWindowVisible(g_card) || g_cardFade;  // moving between devices keeps it shown
+    BLENDFUNCTION bf{ AC_SRC_OVER, 0, (BYTE)(fadeIn ? 0 : 255), AC_SRC_ALPHA };
     UpdateLayeredWindow(g_card, screen, &dst, &sz, mem, &src, 0, &bf, ULW_ALPHA);
     SelectObject(mem, ob);
     DeleteObject(bmp);
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
     SetWindowPos(g_card, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (fadeIn) {
+        if (!g_cardFade) g_cardFadeStart = GetTickCount64(), g_cardFade = SetTimer(nullptr, 0, 10, CardFadeStep);
+        CardFadeStep(nullptr, 0, 0, 0);
+    }
     g_cardItem = item;
     g_cardStrip = strip;
 }
@@ -1782,6 +1798,7 @@ bool CanDrag(HWND h) {
 void BeginDrag(HWND h) {
     g_dragging = true;
     KillTimer(h, kCardTimer);
+    KillTimer(h, kGlideTimer);
     g_hoverItem = -1;
     HideCard();
     RECT r;
@@ -1813,6 +1830,44 @@ void Drop(HWND h) {
     if (px) RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\WirelessBattery", L"TaskbarOffset", REG_DWORD, &v, sizeof(v));
     else RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\WirelessBattery", L"TaskbarOffset");
     g_lastLeft = -1;  // settle on the saved offset
+    widget::Reposition();
+}
+
+// Slides the strip to taskbar client x `left` (ease-out, ~160 ms) instead of jumping there.
+ULONGLONG g_glideStart;
+int g_glideFrom, g_glideTo;
+void GlideStep() {
+    const double t = std::min(1.0, (GetTickCount64() - g_glideStart) / 160.0), e = 1 - std::pow(1 - t, 3);
+    SetWindowPos(g_wnd, HWND_TOP, g_glideFrom + (int)std::lround((g_glideTo - g_glideFrom) * e), 0, g_size.cx, g_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (t >= 1) KillTimer(g_wnd, kGlideTimer);
+}
+void GlideTo(int left, bool rtl) {
+    RECT r{};
+    GetWindowRect(g_wnd, &r);
+    POINT p{ r.left, r.top };
+    ScreenToClient(g_taskbar, &p);
+    if (rtl || !Shown(g_wnd) || p.x == left) {  // first show (or mirrored taskbar): just place it
+        KillTimer(g_wnd, kGlideTimer);
+        SetWindowPos(g_wnd, HWND_TOP, left, 0, g_size.cx, g_size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        return;
+    }
+    g_glideFrom = p.x, g_glideTo = left, g_glideStart = GetTickCount64();
+    SetTimer(g_wnd, kGlideTimer, 10, nullptr);
+    GlideStep();
+}
+
+// Another app's window showing, hiding or moving over the taskbar (GlowBar's music widget): re-place the strip
+// right away instead of on the next 250 ms check.
+HWINEVENTHOOK g_neighbourHook, g_neighbourShowHook;
+void CALLBACK NeighbourEvent(HWINEVENTHOOK, DWORD, HWND w, LONG obj, LONG child, DWORD, DWORD) {
+    if (obj != OBJID_WINDOW || child != CHILDID_SELF || !w || !g_wnd || !g_taskbar || GetAncestor(w, GA_ROOT) != w) return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    RECT r{}, bar{}, hit{};
+    if (pid == GetCurrentProcessId() || !GetWindowRect(w, &r) || !GetWindowRect(g_taskbar, &bar) || !IntersectRect(&hit, &r, &bar) ||
+        EqualRect(&r, &bar))
+        return;
     widget::Reposition();
 }
 
@@ -1868,6 +1923,8 @@ LRESULT CALLBACK WidgetProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 widget::Reposition();
             } else if (wp == kFinderTimer) {
                 widget::Reposition();
+            } else if (wp == kGlideTimer) {
+                GlideStep();
             }
             return 0;
         case WM_MOUSELEAVE:
@@ -1982,6 +2039,11 @@ bool Create(HINSTANCE inst, HWND notifyWnd, UINT clickMsg, bool lightTheme) {
     }
     SetSummary(g_wnd);
     if (!g_myFinder) WatchWidgetsButton(g_taskbar);
+    if (!g_myFinder) {
+        g_neighbourShowHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr, NeighbourEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
+        g_neighbourHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, NeighbourEvent, 0, 0,
+                                          WINEVENT_OUTOFCONTEXT);
+    }
     g_lastDpi = Dpi();
     Paint();
     g_lastW = -1;
@@ -1995,6 +2057,8 @@ bool Create(HINSTANCE inst, HWND notifyWnd, UINT clickMsg, bool lightTheme) {
 }
 
 void Destroy() {
+    if (g_neighbourHook) UnhookWinEvent(g_neighbourHook), g_neighbourHook = nullptr;
+    if (g_neighbourShowHook) UnhookWinEvent(g_neighbourShowHook), g_neighbourShowHook = nullptr;
     g_lastValidFinderPlacement = 0;
     g_orderGuard.Stop();
     if (g_finderOrderHook) UnhookWinEvent(g_finderOrderHook);
@@ -2242,6 +2306,18 @@ int StepPastOtherWidgets(int edge, const RECT& bar, bool vertical, bool rtl) {
     return edge;
 }
 
+// Other apps' strips (e.g. GlowBar's music widget) show and hide on every window switch. Making room for one
+// happens at once (never cover it); moving back waits until it has stayed away for a moment, so a strip that
+// flickers off and on does not send ours back and forth.
+int SettledShift(int shift) {
+    static int committed = 0, pending = 0;
+    static ULONGLONG since = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (shift != pending) pending = shift, since = now;
+    if (!Shown(g_wnd) || std::abs(pending) > std::abs(committed) || now - since >= 400) committed = pending;
+    return committed;
+}
+
 bool Reposition() {
     if (!Alive()) return false;
     if (g_dragging) return true;  // the mouse places the strip until the drop
@@ -2402,7 +2478,7 @@ bool Reposition() {
     if (wb.right > wb.left && wb.top < bar.bottom && wb.bottom > bar.top &&
         (rtl ? wb.left < edge + g_size.cx + Px(2) && wb.right > edge : wb.right > edge - g_size.cx - Px(2) && wb.left < edge))
         edge = rtl ? wb.right : wb.left;
-    edge = StepPastOtherWidgets(edge, bar, false, rtl);
+    edge += SettledShift(StepPastOtherWidgets(edge, bar, false, rtl) - edge);
     POINT p{ edge, bar.top };
     ScreenToClient(g_taskbar, &p);
     int left = p.x - g_size.cx - Px(2);
@@ -2453,7 +2529,7 @@ bool Reposition() {
     g_lastBar = bar;
     g_lastW = g_size.cx;
     g_lastLeft = left;
-    SetWindowPos(g_wnd, HWND_TOP, left, 0, g_size.cx, g_size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    GlideTo(left, rtl);
     return true;
 }
 

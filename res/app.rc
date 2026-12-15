@@ -1,2 +1,31 @@
+#include <winver.h>
 1 ICON "app.ico"
 1 24 "app.manifest"
+
+// Version and publisher shown in Properties > Details, Task Manager and Installed apps (like GlowBar / LED Controller).
+// VER_MAJOR, VER_MINOR, VER_PATCH and VER_STR come from build.bat.
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION VER_MAJOR,VER_MINOR,VER_PATCH,0
+ PRODUCTVERSION VER_MAJOR,VER_MINOR,VER_PATCH,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604b0"
+    BEGIN
+      VALUE "CompanyName", "Heyash Softwares"
+      VALUE "FileDescription", "Claude Usage Monitor"
+      VALUE "FileVersion", VER_STR
+      VALUE "InternalName", "ClaudeUsage"
+      VALUE "LegalCopyright", "\251 2026 Heyash Softwares. GPL-3.0"
+      VALUE "OriginalFilename", "ClaudeUsage.exe"
+      VALUE "ProductName", "Claude Usage Monitor"
+      VALUE "ProductVersion", VER_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0416, 1200
+  END
+END

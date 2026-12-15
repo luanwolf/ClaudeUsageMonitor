@@ -6,6 +6,7 @@
 //   ClaudeUsage.exe --selftest    checks the parsers
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <winhttp.h>
 #include <bcrypt.h>
 #include <atomic>
@@ -303,6 +304,121 @@ DWORD WINAPI UpdateThread(void* manual) {
     for (;;) { CheckForUpdate(); Sleep(6 * 60 * 60 * 1000); }
 }
 
+// ---- Per-user install, as GlowBar and LED Controller do: the exe lives in its own folder, starts with
+// Windows, has a Start menu shortcut and is listed in Installed apps (publisher Heyash Softwares). ----
+
+constexpr const wchar_t* kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr const wchar_t* kUninstallKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ClaudeUsageMonitor";
+constexpr const wchar_t* kRunName = L"ClaudeUsageMonitor";
+
+// %LOCALAPPDATA%\ClaudeUsage: next to usage.json, where Claude Code's status line command already points.
+std::wstring InstallDir() {
+    std::wstring data = DataPath();
+    return data.empty() ? L"" : data.substr(0, data.rfind(L'\\'));
+}
+std::wstring InstalledExe() { std::wstring d = InstallDir(); return d.empty() ? L"" : d + L"\\ClaudeUsage.exe"; }
+
+std::wstring StartMenuLink() {
+    wchar_t buf[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH);
+    return n && n < MAX_PATH ? std::wstring(buf) + L"\\Microsoft\\Windows\\Start Menu\\Programs\\Claude Usage Monitor.lnk" : L"";
+}
+
+// "1.2.3" of an exe's version resource, or "".
+std::string FileVersion(const std::wstring& path) {
+    DWORD size = GetFileVersionInfoSizeW(path.c_str(), nullptr);
+    std::vector<char> data(size);
+    VS_FIXEDFILEINFO* fi = nullptr;
+    UINT len = 0;
+    if (!size || !GetFileVersionInfoW(path.c_str(), 0, size, data.data()) ||
+        !VerQueryValueW(data.data(), L"\\", (void**)&fi, &len) || !fi)
+        return "";
+    char v[48];
+    snprintf(v, sizeof v, "%u.%u.%u", HIWORD(fi->dwFileVersionMS), LOWORD(fi->dwFileVersionMS), HIWORD(fi->dwFileVersionLS));
+    return v;
+}
+
+bool AutoStart() {
+    return RegGetValueW(HKEY_CURRENT_USER, kRunKey, kRunName, RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+}
+void SetAutoStart(bool on) {
+    if (!on) { RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunName); return; }
+    std::wstring v = L"\"" + ExePath() + L"\"";
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunName, REG_SZ, v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
+}
+
+// A copy opened from anywhere else (a download, the build folder) installs itself, unless the installed copy
+// is newer, and opens the installed one. False: keep running from here.
+bool InstallAndOpen() {
+    std::wstring exe = ExePath(), inst = InstalledExe();
+    if (exe.empty() || inst.empty() || !lstrcmpiW(exe.c_str(), inst.c_str())) return false;
+    if (!Newer(FileVersion(inst), APP_VERSION)) CopyFileW(exe.c_str(), inst.c_str(), FALSE);  // fails while it runs: fine
+    return GetFileAttributesW(inst.c_str()) != INVALID_FILE_ATTRIBUTES &&
+           (INT_PTR)ShellExecuteW(nullptr, L"open", inst.c_str(), nullptr, InstallDir().c_str(), SW_SHOWNORMAL) > 32;
+}
+
+void SetString(HKEY k, const wchar_t* name, const std::wstring& v) {
+    RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
+}
+
+// Runs at every start of the installed copy, so the listed version and the autostart path stay current.
+void Register() {
+    std::wstring exe = ExePath();
+    HKEY k;
+    bool first = RegOpenKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, KEY_READ, &k) != ERROR_SUCCESS;
+    if (!first) RegCloseKey(k);
+    if (first || AutoStart()) SetAutoStart(true);  // on by default; the menu can turn it off
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
+        WIN32_FILE_ATTRIBUTE_DATA fa{};
+        DWORD kb = GetFileAttributesExW(exe.c_str(), GetFileExInfoStandard, &fa) ? fa.nFileSizeLow / 1024 : 0, one = 1;
+        SetString(k, L"DisplayName", L"Claude Usage Monitor");
+        SetString(k, L"DisplayVersion", L"" APP_VERSION);
+        SetString(k, L"Publisher", L"Heyash Softwares");
+        SetString(k, L"DisplayIcon", exe);
+        SetString(k, L"InstallLocation", InstallDir());
+        SetString(k, L"UninstallString", L"\"" + exe + L"\" --uninstall");
+        RegSetValueExW(k, L"EstimatedSize", 0, REG_DWORD, (const BYTE*)&kb, sizeof kb);
+        RegSetValueExW(k, L"NoModify", 0, REG_DWORD, (const BYTE*)&one, sizeof one);
+        RegSetValueExW(k, L"NoRepair", 0, REG_DWORD, (const BYTE*)&one, sizeof one);
+        RegCloseKey(k);
+    }
+    std::wstring link = StartMenuLink();
+    if (link.empty() || GetFileAttributesW(link.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IShellLinkW* sl = nullptr;
+    IPersistFile* pf = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&sl)))) {
+        sl->SetPath(exe.c_str());
+        sl->SetWorkingDirectory(InstallDir().c_str());
+        sl->SetDescription(L"Uso dos limites do Claude na barra de tarefas");
+        if (SUCCEEDED(sl->QueryInterface(IID_PPV_ARGS(&pf)))) { pf->Save(link.c_str(), TRUE); pf->Release(); }
+        sl->Release();
+    }
+    CoUninitialize();
+}
+
+// --uninstall (from Installed apps): closes the running copy and removes everything it added.
+int Uninstall() {
+    if (MessageBoxW(nullptr, L"Remover o Claude Usage Monitor?\n\nO app será fechado e apagado, junto com o atalho e o início com o Windows.",
+                    L"Claude Usage Monitor", MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) != IDYES)
+        return 0;
+    if (HWND running = FindWindowW(L"ClaudeUsageMonitor", nullptr)) PostMessageW(running, WM_CLOSE, 0, 0);
+    SetAutoStart(false);
+    DeleteFileW(StartMenuLink().c_str());
+    RegDeleteKeyW(HKEY_CURRENT_USER, kUninstallKey);
+    // The exe cannot delete itself while it runs: a hidden cmd waits for it to exit.
+    std::wstring cmd = L"cmd.exe /c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + InstallDir() + L"\"";
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    STARTUPINFOW si{ sizeof si };
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, tmp, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    return 0;
+}
+
 // Popup menus follow the Windows light / dark mode (uxtheme's unnamed SetPreferredAppMode and FlushMenuThemes).
 void ApplyMenuTheme(bool light) {
     static HMODULE ux = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -353,6 +469,7 @@ WidgetItem Item(const wchar_t* label, const wchar_t* name, const Window& w, long
     it.label = label;
     it.name = name;
     it.low = it.percent >= 85;  // red when almost used up
+    it.accent = Accent::Claude;
     it.status = it.percent < 0 ? L"sem dados ainda" : std::to_wstring(it.percent) + L"% usado";
     std::wstring until = Until(w.resetsAt, now);
     if (!until.empty() && it.percent > 0) it.info.push_back(until);
@@ -402,6 +519,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING, 1, L"Atualizar agora");
         AppendMenuW(menu, MF_STRING, 3, L"Verificar atualização");
+        AppendMenuW(menu, MF_STRING | (AutoStart() ? MF_CHECKED : 0), 4, L"Iniciar com o Windows");
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING, 2, L"Sair");
         POINT pt; GetCursorPos(&pt);
@@ -411,6 +529,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         if (cmd == 1) CloseHandle(CreateThread(nullptr, 0, PollOnce, nullptr, 0, nullptr));
         if (cmd == 2) DestroyWindow(h);
         if (cmd == 3) CloseHandle(CreateThread(nullptr, 0, UpdateThread, (void*)1, 0, nullptr));
+        if (cmd == 4) SetAutoStart(!AutoStart());
         return 0;
     }
     case WM_DESTROY:
@@ -458,12 +577,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
         SelfTest();
         return 0;
     }
+    if (wcsstr(cmd, L"--uninstall")) return Uninstall();
+    if (!wcsstr(cmd, L"--updated") && InstallAndOpen()) return 0;
     HANDLE once = CreateMutexW(nullptr, TRUE, L"ClaudeUsageMonitor.single");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         // Restarted by the updater: wait for the old copy to exit; otherwise another copy is already running.
         if (!wcsstr(cmd, L"--updated") || WaitForSingleObject(once, 15000) == WAIT_TIMEOUT) return 0;
     }
     DeleteFileW((ExePath() + L".old").c_str());  // left by the last update
+    if (!lstrcmpiW(ExePath().c_str(), InstalledExe().c_str())) Register();
     ApplyMenuTheme(LightTaskbar());
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -479,7 +601,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int) {
     g_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     EnsureWidget();
     SetTimer(g_hwnd, TIMER_READ, 15000, nullptr);
-    SetTimer(g_hwnd, TIMER_POS, 1000, nullptr);
+    SetTimer(g_hwnd, TIMER_POS, 250, nullptr);  // keeps up with GlowBar's widget showing and hiding
     CloseHandle(CreateThread(nullptr, 0, PollThread, nullptr, 0, nullptr));
     CloseHandle(CreateThread(nullptr, 0, UpdateThread, nullptr, 0, nullptr));
 
