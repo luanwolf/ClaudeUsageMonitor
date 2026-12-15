@@ -2,7 +2,7 @@
   <img src="assets/banner.png" alt="Claude Usage Monitor" width="520" />
 
   <p>
-    <a href="https://github.com/luanwolf/ClaudeUsageMonitor/releases/latest"><img alt="Versão" src="https://img.shields.io/github/v/release/luanwolf/ClaudeUsageMonitor?label=versão&color=D97757&style=flat-square" /></a>
+    <a href="https://github.com/luanwolf/ClaudeUsageMonitor/releases/latest"><img alt="Versão" src="https://img.shields.io/github/v/release/luanwolf/ClaudeUsageMonitor?label=vers%C3%A3o&color=D97757&style=flat-square" /></a>
     <img alt="Plataforma" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" />
     <img alt="C++" src="https://img.shields.io/badge/C%2B%2B-Win32-00599C?style=flat-square&logo=cplusplus&logoColor=white" />
     <img alt="Tamanho" src="https://img.shields.io/badge/tamanho-~480%20KB-2b3140?style=flat-square" />
